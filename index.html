@@ -29,6 +29,18 @@
     @media(max-width:1100px){.overview-grid{grid-template-columns:minmax(0,1fr) 370px}.stat-value{font-size:2rem}}
     @media(max-width:800px){.overview-grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.quick-panel{grid-row:auto}.stat.total .stat-value{font-size:2.5rem}.review-panel .panel-head{align-items:flex-start}.review-panel .count{display:table;margin:6px 0}.review-panel .btn svg{display:none}}
     @media(max-width:480px){.review-panel .panel-head{flex-direction:column}.review-panel .btn{width:100%}.review-details summary,.review-entry{padding-left:16px;padding-right:16px}.stat-value{font-size:1.75rem}.stat-value span{font-size:.8125rem}.item-row{grid-template-columns:minmax(0,1fr) 92px 30px;padding:10px}.review-panel{margin-bottom:18px}}
+    #stock-report-dialog{width:min(800px,calc(100% - 32px))}#stock-report-print{display:none}.stock-report{padding:24px;color:#111;background:white}.stock-report h2{font-size:1.5rem;margin-bottom:8px}.stock-report p{margin:6px 0 14px}.stock-report table{table-layout:fixed;margin:20px 0}.stock-report th,.stock-report td{border:1px solid #999;padding:10px 12px;overflow-wrap:anywhere}.stock-report th{color:#111;background:#f2f2f2;font-weight:700;white-space:normal}.stock-report th:first-child{width:60%}.stock-report .report-total{font-weight:700}.stock-report .report-note{font-size:.875rem;color:#444}
+    .stock-report tbody tr:last-child td{border-bottom:1px solid #999}
+    @media(max-width:480px){.stock-report{padding:20px 16px}.stock-report th,.stock-report td{padding:10px 6px}.stock-report th{overflow-wrap:normal}.stock-report th:first-child{width:50%}#stock-report-dialog .dialog-actions{flex-wrap:wrap}#stock-report-dialog .dialog-actions .btn{width:100%}}
+    @media print{
+      @page{size:A4;margin:15mm}
+      body.printing-stock{background:white;color:#111}
+      body.printing-stock>:not(#stock-report-print){display:none!important}
+      body.printing-stock #stock-report-print{display:block!important}
+      #stock-report-dialog::backdrop{display:none}
+      .stock-report{padding:0;font-family:"Segoe UI",Arial,sans-serif}
+      .stock-report thead{display:table-header-group}.stock-report tr{break-inside:avoid}.stock-report .report-total{break-inside:avoid}
+    }
   </style>
 </head>
 <body>
@@ -60,7 +72,7 @@
     <div id="storage-warning" class="notice warning storage-block" role="alert" hidden></div>
     <section id="page-overview" aria-label="Tổng quan kho">
       <div class="page-heading"><div><p class="eyebrow">SỔ KHO HẰNG NGÀY</p><h1>Tổng quan kho</h1><p class="subtitle" id="today-label"></p></div><div class="heading-actions"><button class="btn outgoing" data-new-type="out"><svg class="icon"><use href="#i-minus"/></svg>Xuất kho</button><button class="btn primary" data-new-type="in"><svg class="icon"><use href="#i-plus"/></svg>Nhập kho</button></div></div>
-      <div class="summary-toolbar"><p id="snapshot-caption">Số liệu tồn kho cuối ngày</p><div class="date-control"><label for="snapshot-date" style="margin:0;font-weight:400">Xem tồn ngày</label><input id="snapshot-date" type="date" min="1900-01-01" max="9999-12-31" required><button class="btn compact" id="snapshot-today">Hôm nay</button></div></div>
+      <div class="summary-toolbar"><p id="snapshot-caption">Số liệu tồn kho cuối ngày</p><div class="date-control"><label for="snapshot-date" style="margin:0;font-weight:400">Xem tồn ngày</label><input id="snapshot-date" type="date" min="1900-01-01" max="9999-12-31" required><button class="btn compact" id="snapshot-today">Hôm nay</button><button class="btn compact" id="stock-pdf">Xuất tồn kho PDF</button></div></div>
       <div class="stats" aria-live="polite">
         <article class="stat total"><div class="stat-label"><span class="stat-icon"><svg class="icon"><use href="#i-box"/></svg></span>Tổng tồn kho</div><div class="stat-value num" id="total-stock">0 <span>thùng</span></div><p class="stat-caption" id="total-caption">Số dư cuối ngày</p></article>
         <article class="stat"><div class="stat-label"><span class="stat-icon"><svg class="icon"><use href="#i-plus"/></svg></span><span id="incoming-label">Nhập trong tháng</span></div><div class="stat-value num" id="monthly-in">0 <span>thùng</span></div><p class="stat-caption" id="incoming-caption">Tính từ ngày 1</p></article>
@@ -76,6 +88,7 @@
           <div class="type-toggle" aria-label="Hình thức giao dịch"><button type="button" class="type-btn" data-type="in" aria-pressed="true"><svg class="icon"><use href="#i-plus"/></svg>Nhập kho</button><button type="button" class="type-btn out" data-type="out" aria-pressed="false"><svg class="icon"><use href="#i-minus"/></svg>Xuất kho</button></div>
           <div id="transaction-error" class="form-error" role="alert" hidden></div>
           <div class="field"><label for="transaction-date">Ngày giao dịch</label><input type="date" id="transaction-date" min="1900-01-01" max="9999-12-31" required><p class="field-hint" id="transaction-date-hint">Có thể chọn ngày trước đó để bổ sung sổ kho.</p></div>
+          <p class="field-hint" id="transaction-created-at" style="margin:0 0 17px">Giờ nhập phiếu được tự động ghi khi lưu.</p>
           <div class="field"><label for="transaction-operator">Người thực hiện nhập / xuất</label><input id="transaction-operator" type="text" maxlength="80" required placeholder="Ví dụ: Anh Minh" autocomplete="name"></div>
           <div id="no-products" class="notice" hidden>Thêm loại bia vào danh mục để bắt đầu.<br><button type="button" class="btn link" id="add-first-product">Thêm loại bia</button></div>
           <label>Loại bia, số lượng & đơn vị</label><p class="field-hint" style="margin:0 0 10px">24 lon = 1 thùng. Chọn “Lon” khi xuất lẻ.</p><div id="transaction-items"></div>
@@ -107,6 +120,12 @@
   <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">Bắt đầu trong một phút</h2><button class="icon-btn" type="button" data-close="help-dialog" aria-label="Đóng"><svg class="icon"><use href="#i-close"/></svg></button></div><div class="dialog-body"><ol class="help-list"><li>Vào <strong>Danh mục bia</strong>, thêm loại bia và khai báo tồn đầu kỳ cùng ngày bắt đầu.</li><li>Chọn <strong>Nhập kho</strong> hoặc <strong>Xuất kho</strong>, nhập ngày, tên người thực hiện, loại bia và số lượng. Chọn đơn vị thùng hoặc lon; 24 lon = 1 thùng. Có thể thêm nhiều dòng rồi lưu một phiếu.</li><li>Xem số dư <strong>cuối ngày</strong> và nhập/xuất lũy kế từ ngày 1 của tháng tại Tổng quan. Cùng một ngày, toàn bộ nhập được tính trước xuất.</li><li>Vào <strong>Lịch sử nhập xuất</strong> để lọc, sửa hoặc xóa phiếu. Phiếu có nhiều dòng được sửa hoặc xóa cùng nhau.</li><li>Quản lý dùng <strong>Xem & xác nhận</strong>, chọn khoảng ngày và nhập tên để đánh dấu đã xem. Phiếu thay đổi sẽ cần xác nhận lại.</li><li>Cuối ngày, tải <strong>bản sao JSON</strong>. Dùng CSV nếu cần xem lịch sử trong Excel.</li></ol></div><div class="dialog-actions"><button class="btn primary" data-close="help-dialog">Đã hiểu</button></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <dialog id="review-dialog" aria-labelledby="review-dialog-title"><form id="review-form"><div class="dialog-head"><div><h2 id="review-dialog-title">Xem lại & xác nhận nhập xuất</h2><p class="field-hint">Chọn một hoặc nhiều ngày để kiểm tra cùng lúc.</p></div><button class="icon-btn" type="button" data-close="review-dialog" aria-label="Đóng"><svg class="icon"><use href="#i-close"/></svg></button></div><div class="dialog-body"><div class="field-row"><div class="field"><label for="review-from">Từ ngày</label><input id="review-from" type="date" min="1900-01-01" required></div><div class="field"><label for="review-to">Đến hết ngày</label><input id="review-to" type="date" min="1900-01-01" required></div></div><div class="field"><label for="reviewer-name">Người chịu trách nhiệm xác nhận</label><input id="reviewer-name" maxlength="80" required placeholder="Ví dụ: Quản lý Hương" autocomplete="name"></div><div id="review-error" class="form-error" role="alert" hidden></div><p id="review-preview-summary" class="notice"></p><div id="review-preview" class="table-wrap"></div><p class="field-hint" style="margin-top:16px">Đây là mốc đã xem, không khóa sửa phiếu. Nếu giao dịch trong khoảng ngày thay đổi, mốc này sẽ báo “Cần xem lại”. Dữ liệu xác nhận cũng lưu trên trình duyệt này.</p></div><div class="dialog-actions"><button type="button" class="btn" data-close="review-dialog">Đóng</button><button type="submit" class="btn primary" id="save-review">Xác nhận đã xem</button></div></form></dialog>
+<dialog id="stock-report-dialog" aria-labelledby="stock-report-title">
+  <div class="dialog-head"><h2 id="stock-report-title">Xuất báo cáo tồn kho</h2><button class="icon-btn" data-close="stock-report-dialog" aria-label="Đóng báo cáo">×</button></div>
+  <div id="stock-report" class="stock-report"></div>
+  <div class="dialog-actions"><p class="small muted">Chọn “Lưu dưới dạng PDF” trong cửa sổ in để lưu file.</p><button class="btn primary" id="print-stock">In / Lưu PDF</button></div>
+</dialog>
+<section id="stock-report-print" class="stock-report" aria-hidden="true"></section>
 <script id="inventory-core">
 'use strict';
 // Tồn kho là số dư cuối ngày; cùng ngày tính toàn bộ nhập trước toàn bộ xuất.
@@ -145,6 +164,7 @@ globalThis.Inventory = (() => {
     const format = n => new Intl.NumberFormat('vi-VN').format(n);
     return negative + [cases ? `${format(cases)} thùng` : '', loose ? `${format(loose)} lon` : ''].filter(Boolean).join(' ') || '0 thùng';
   }
+  const sortedProducts = products => [...products].sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base', numeric: true }));
   function validate(input) {
     if (!input || typeof input !== 'object' || ![1, VERSION].includes(input.version) || !Array.isArray(input.products) || !Array.isArray(input.transactions)) {
       fail('File không đúng định dạng sao lưu Kho Bia (phiên bản 1 hoặc 2).');
@@ -170,6 +190,7 @@ globalThis.Inventory = (() => {
       if (!dateValid(t.date) || !['in', 'out'].includes(t.type) || !textValid(t.note, 1000)) fail('Ngày, hình thức hoặc ghi chú của phiếu không hợp lệ.');
       const operator = input.version === 1 ? '' : t.operator;
       if (!textValid(operator, 80)) fail('Tên người thực hiện không hợp lệ (tối đa 80 ký tự).');
+      if (t.createdAt !== undefined && (typeof t.createdAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(t.createdAt) || !Number.isFinite(Date.parse(t.createdAt)) || new Date(t.createdAt).toISOString() !== t.createdAt)) fail('Giờ nhập phiếu không hợp lệ.');
       if (!Array.isArray(t.items) || t.items.length < 1 || t.items.length > MAX_PRODUCTS) fail('Mỗi phiếu cần ít nhất một loại bia.');
       transactionIds.add(t.id);
       const itemIds = new Set();
@@ -183,7 +204,7 @@ globalThis.Inventory = (() => {
         itemIds.add(item.productId);
         return { productId: item.productId, quantity: item.quantity, unit };
       });
-      return { id: t.id, date: t.date, type: t.type, items, note: t.note.trim(), operator: operator.trim() };
+      return { id: t.id, date: t.date, type: t.type, items, note: t.note.trim(), operator: operator.trim(), ...(t.createdAt !== undefined ? { createdAt: t.createdAt } : {}) };
     });
     const sourceReviews = input.version === 1 ? [] : input.reviews;
     if (!Array.isArray(sourceReviews) || sourceReviews.length > 5000) fail('Danh sách xác nhận không hợp lệ hoặc vượt 5.000 mốc.');
@@ -243,14 +264,14 @@ globalThis.Inventory = (() => {
   // Lưu nội dung đã xem để phát hiện cả sửa, xóa và bổ sung phiếu lùi ngày.
   function reviewSnapshot(data, from, to) {
     const names = new Map(data.products.map(p => [p.id, p.name]));
-    return JSON.stringify(filterTransactions(data, { from, to }).sort((a, b) => a.id.localeCompare(b.id)).map(t => ({ id: t.id, date: t.date, type: t.type, operator: t.operator || '', note: t.note, items: t.items.map(i => ({ productId: i.productId, name: names.get(i.productId), quantity: i.quantity, unit: i.unit || 'case' })).sort((a, b) => a.productId.localeCompare(b.productId)) })));
+    return JSON.stringify(filterTransactions(data, { from, to }).sort((a, b) => a.id.localeCompare(b.id)).map(t => ({ id: t.id, date: t.date, type: t.type, operator: t.operator || '', note: t.note, ...(t.createdAt ? { createdAt: t.createdAt } : {}), items: t.items.map(i => ({ productId: i.productId, name: names.get(i.productId), quantity: i.quantity, unit: i.unit || 'case' })).sort((a, b) => a.productId.localeCompare(b.productId)) })));
   }
   function reviewStatuses(data) {
     return (data.reviews || []).map(r => ({ ...r, valid: r.snapshot === reviewSnapshot(data, r.from, r.to) })).sort((a, b) => b.confirmedAt.localeCompare(a.confirmedAt) || b.id.localeCompare(a.id));
   }
   function reviewFor(transaction, reviews) { return reviews.find(r => r.valid && r.from <= transaction.date && r.to >= transaction.date); }
   function filterTransactions(data, filters = {}) {
-    return data.transactions.filter(t => (!filters.from || t.date >= filters.from) && (!filters.to || t.date <= filters.to) && (!filters.type || t.type === filters.type) && (!filters.productId || t.items.some(i => i.productId === filters.productId))).sort((a, b) => b.date.localeCompare(a.date));
+    return data.transactions.filter(t => (!filters.from || t.date >= filters.from) && (!filters.to || t.date <= filters.to) && (!filters.type || t.type === filters.type) && (!filters.productId || t.items.some(i => i.productId === filters.productId))).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
   // Chặn công thức từ trường văn bản khi mở CSV trong Excel.
   function csvCell(value, isText = false) {
@@ -261,16 +282,16 @@ globalThis.Inventory = (() => {
   function csv(data, filters = {}) {
     const names = new Map(data.products.map(p => [p.id, p.name]));
     const reviews = reviewStatuses(data);
-    const rows = [['Ngày giao dịch', 'Loại bia', 'Số lượng nhập', 'Số lượng xuất', 'Ghi chú', 'Mã phiếu', 'Đơn vị', 'Người thực hiện', 'Quy đổi (lon)', 'Người xác nhận', 'Khoảng ngày xác nhận'].map(v => csvCell(v)).join(',')];
+    const rows = [['Ngày giao dịch', 'Loại bia', 'Số lượng nhập', 'Số lượng xuất', 'Ghi chú', 'Mã phiếu', 'Đơn vị', 'Người thực hiện', 'Quy đổi (lon)', 'Người xác nhận', 'Khoảng ngày xác nhận', 'Giờ nhập phiếu (UTC)'].map(v => csvCell(v)).join(',')];
     for (const t of filterTransactions(data, filters)) for (const item of t.items) {
       if (filters.productId && item.productId !== filters.productId) continue;
       const review = reviewFor(t, reviews);
-      rows.push([csvCell(t.date), csvCell(names.get(item.productId), true), csvCell(t.type === 'in' ? item.quantity : 0), csvCell(t.type === 'out' ? item.quantity : 0), csvCell(t.note, true), csvCell(t.id, true), csvCell(item.unit === 'can' ? 'lon' : 'thùng'), csvCell(t.operator || '', true), csvCell(toCans(item)), csvCell(review?.reviewer || '', true), csvCell(review ? `${review.from} - ${review.to}` : '')].join(','));
+      rows.push([csvCell(t.date), csvCell(names.get(item.productId), true), csvCell(t.type === 'in' ? item.quantity : 0), csvCell(t.type === 'out' ? item.quantity : 0), csvCell(t.note, true), csvCell(t.id, true), csvCell(item.unit === 'can' ? 'lon' : 'thùng'), csvCell(t.operator || '', true), csvCell(toCans(item)), csvCell(review?.reviewer || '', true), csvCell(review ? `${review.from} - ${review.to}` : ''), csvCell(t.createdAt || '')].join(','));
     }
     return '\uFEFF' + rows.join('\r\n');
   }
   const empty = () => ({ version: VERSION, products: [], transactions: [], reviews: [] });
-  return { VERSION, CANS_PER_CASE, today, dateValid, quantityValid, toCans, quantityText, validate, snapshot, periodTotals, reviewSnapshot, reviewStatuses, reviewFor, filterTransactions, csv, empty };
+  return { VERSION, CANS_PER_CASE, today, dateValid, quantityValid, toCans, quantityText, sortedProducts, validate, snapshot, periodTotals, reviewSnapshot, reviewStatuses, reviewFor, filterTransactions, csv, empty };
 })();
 </script>
 <script id="inventory-app">
@@ -291,6 +312,8 @@ globalThis.Inventory = (() => {
   const itemText = item => `${format(item.quantity)} ${item.unit === 'can' ? 'lon' : 'thùng'}`;
   const transactionCans = t => t.items.reduce((sum, item) => sum + I.toCans(item), 0);
   const dateText = date => date.split('-').reverse().join('/');
+  const dateTimeText = value => value ? new Date(value).toLocaleString('vi-VN', { hour12: false }) : 'Chưa ghi nhận giờ';
+  const createdAtMarkup = t => `<div class="beer-sub">Giờ nhập: ${esc(dateTimeText(t.createdAt))}</div>`;
   const id = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   let state = I.empty(), currentRaw = null, storageProblem = '', readUnavailable = false;
   let page = 'overview', transactionType = 'in', editingId = null, editingOriginal = null, editingProductId = null, editingProductOriginal = null;
@@ -368,10 +391,10 @@ globalThis.Inventory = (() => {
     }
     $('product-count').textContent = `${state.products.length} loại`;
     $('stock-date-caption').textContent = `Cuối ngày ${dateText(date)} · Bao gồm loại đã ngừng dùng`;
-    $('stock-list').innerHTML = view.products.length ? `<div class="table-wrap"><table class="stock-table"><thead><tr><th scope="col">Loại bia</th><th scope="col" class="align-right">Tồn kho</th><th scope="col" class="align-right">Trạng thái</th></tr></thead><tbody>${view.products.map(p => `<tr><td>${beerName(p)}</td><td class="align-right nowrap"><span class="stock-quantity num ${p.stock === 0 ? 'zero' : ''}">${esc(I.quantityText(p.stockCans))}</span></td><td class="align-right"><span class="tag ${p.initialDate > date || !p.active ? 'inactive' : p.stock === 0 ? 'zero' : ''}">${p.initialDate > date ? 'Chưa bắt đầu' : !p.active ? 'Ngừng dùng' : p.stock === 0 ? 'Hết hàng' : 'Còn hàng'}</span></td></tr>`).join('')}</tbody></table></div>` : emptyBlock('Kho bia của bạn bắt đầu ở đây', 'Thêm loại bia và số thùng có sẵn. Sau đó ghi nhận nhập, xuất mỗi ngày.', '<button class="btn primary" data-add-product>Thêm loại bia đầu tiên</button>');
+    $('stock-list').innerHTML = view.products.length ? `<div class="table-wrap"><table class="stock-table"><thead><tr><th scope="col">Loại bia</th><th scope="col" class="align-right">Tồn kho</th><th scope="col" class="align-right">Trạng thái</th></tr></thead><tbody>${I.sortedProducts(view.products).map(p => `<tr><td>${beerName(p)}</td><td class="align-right nowrap"><span class="stock-quantity num ${p.stock === 0 ? 'zero' : ''}">${esc(I.quantityText(p.stockCans))}</span></td><td class="align-right"><span class="tag ${p.initialDate > date || !p.active ? 'inactive' : p.stock === 0 ? 'zero' : ''}">${p.initialDate > date ? 'Chưa bắt đầu' : !p.active ? 'Ngừng dùng' : p.stock === 0 ? 'Hết hàng' : 'Còn hàng'}</span></td></tr>`).join('')}</tbody></table></div>` : emptyBlock('Kho bia của bạn bắt đầu ở đây', 'Thêm loại bia và số thùng có sẵn. Sau đó ghi nhận nhập, xuất mỗi ngày.', '<button class="btn primary" data-add-product>Thêm loại bia đầu tiên</button>');
     const recent = I.filterTransactions(state).slice(0, 5);
     const byId = new Map(state.products.map(p => [p.id, p]));
-    $('recent-list').innerHTML = recent.length ? `<div class="table-wrap"><table class="recent-table"><thead><tr><th scope="col">Ngày</th><th scope="col">Loại bia</th><th scope="col" class="align-right">Số lượng</th><th scope="col" class="recent-note">Ghi chú</th></tr></thead><tbody>${recent.map(t => `<tr class="recent-row"><td class="nowrap">${dateText(t.date)}${t.date > I.today() ? '<div class="beer-sub">Phiếu tương lai</div>' : ''}</td><td><div class="beer-text">${esc(byId.get(t.items[0].productId).name)}</div>${t.items.length > 1 ? `<div class="beer-sub">và ${t.items.length - 1} loại khác</div>` : ''}</td><td class="align-right signed num ${t.type === 'out' ? 'out' : ''}">${t.type === 'in' ? '+' : '−'}${esc(I.quantityText(transactionCans(t)))}</td><td class="recent-note notes-cell">${esc(t.note || '—')}<div class="recent-person">${esc(t.operator || 'Chưa ghi tên')}</div></td></tr>`).join('')}</tbody></table></div>` : emptyBlock('Chưa có giao dịch', 'Những phiếu nhập và xuất sẽ xuất hiện ở đây sau khi bạn lưu.');
+    $('recent-list').innerHTML = recent.length ? `<div class="table-wrap"><table class="recent-table"><thead><tr><th scope="col">Ngày</th><th scope="col">Loại bia</th><th scope="col" class="align-right">Số lượng</th><th scope="col" class="recent-note">Ghi chú</th></tr></thead><tbody>${recent.map(t => `<tr class="recent-row"><td class="nowrap">${dateText(t.date)}${createdAtMarkup(t)}${t.date > I.today() ? '<div class="beer-sub">Phiếu tương lai</div>' : ''}</td><td><div class="beer-text">${esc(byId.get(t.items[0].productId).name)}</div>${t.items.length > 1 ? `<div class="beer-sub">và ${t.items.length - 1} loại khác</div>` : ''}</td><td class="align-right signed num ${t.type === 'out' ? 'out' : ''}">${t.type === 'in' ? '+' : '−'}${esc(I.quantityText(transactionCans(t)))}</td><td class="recent-note notes-cell">${esc(t.note || '—')}<div class="recent-person">${esc(t.operator || 'Chưa ghi tên')}</div></td></tr>`).join('')}</tbody></table></div>` : emptyBlock('Chưa có giao dịch', 'Những phiếu nhập và xuất sẽ xuất hiện ở đây sau khi bạn lưu.');
   }
   function reviewBadge(t, reviews) {
     const review = I.reviewFor(t, reviews);
@@ -403,7 +426,7 @@ globalThis.Inventory = (() => {
     reviewPreviewSnapshot = I.reviewSnapshot(state, from, to);
     $('review-preview-summary').textContent = `${format(totals.transactions.length)} phiếu · Nhập ${I.quantityText(totals.incomingCans)} · Xuất ${I.quantityText(totals.outgoingCans)}${!totals.transactions.length ? ' · Xác nhận khoảng ngày không phát sinh giao dịch.' : ''}`;
     const names = new Map(state.products.map(p => [p.id, p.name]));
-    $('review-preview').innerHTML = totals.transactions.length ? `<table><thead><tr><th>Ngày</th><th>Loại bia / số lượng</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead><tbody>${totals.transactions.map(t => `<tr><td class="nowrap">${dateText(t.date)}<br><span class="tag ${t.type === 'out' ? 'out' : ''}">${t.type === 'in' ? 'Nhập' : 'Xuất'}</span></td><td>${t.items.map(i => `<div>${esc(names.get(i.productId))} · <strong>${esc(itemText(i))}</strong></div>`).join('')}</td><td class="person-cell">${esc(t.operator || 'Chưa ghi tên')}</td><td class="notes-cell">${esc(t.note || '—')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small" style="padding:20px">Không có phiếu nhập xuất trong khoảng ngày này.</p>';
+    $('review-preview').innerHTML = totals.transactions.length ? `<table><thead><tr><th>Ngày</th><th>Loại bia / số lượng</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead><tbody>${totals.transactions.map(t => `<tr><td class="nowrap">${dateText(t.date)}${createdAtMarkup(t)}<br><span class="tag ${t.type === 'out' ? 'out' : ''}">${t.type === 'in' ? 'Nhập' : 'Xuất'}</span></td><td>${t.items.map(i => `<div>${esc(names.get(i.productId))} · <strong>${esc(itemText(i))}</strong></div>`).join('')}</td><td class="person-cell">${esc(t.operator || 'Chưa ghi tên')}</td><td class="notes-cell">${esc(t.note || '—')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small" style="padding:20px">Không có phiếu nhập xuất trong khoảng ngày này.</p>';
   }
   function openReview() {
     const selected = $('snapshot-date').value || I.today();
@@ -436,12 +459,12 @@ globalThis.Inventory = (() => {
     const byId = new Map(state.products.map(p => [p.id, p]));
     const reviews = I.reviewStatuses(state);
     $('history-count').textContent = `${format(transactions.length)} phiếu · ${format(rows.length)} dòng chi tiết${filters.from && filters.from === filters.to ? ` · Ngày ${dateText(filters.from)}` : ''}. Sửa hoặc xóa áp dụng cho toàn bộ phiếu.`;
-    $('history-list').innerHTML = shown.length ? `<div class="table-wrap"><table class="history-table"><thead><tr><th scope="col">Ngày giao dịch</th><th scope="col">Loại bia</th><th scope="col">Hình thức</th><th scope="col" class="align-right">Nhập</th><th scope="col" class="align-right">Xuất</th><th scope="col">Người thực hiện</th><th scope="col">Ghi chú</th><th scope="col">Xác nhận</th><th scope="col" class="align-right">Thao tác</th></tr></thead><tbody>${shown.map(({t, item}) => `<tr><td class="nowrap">${dateText(t.date)}${t.date > I.today() ? '<div class="beer-sub">Phiếu tương lai</div>' : ''}${t.items.length > 1 ? `<div class="beer-sub">Phiếu ${t.items.length} loại bia</div>` : ''}</td><td>${beerName(byId.get(item.productId))}</td><td><span class="tag ${t.type === 'out' ? 'out' : ''}">${t.type === 'in' ? 'Nhập kho' : 'Xuất kho'}</span></td><td class="align-right num qty-in">${t.type === 'in' ? '+' + esc(itemText(item)) : '—'}</td><td class="align-right num qty-out">${t.type === 'out' ? '−' + esc(itemText(item)) : '—'}</td><td class="person-cell">${esc(t.operator || 'Chưa ghi tên')}</td><td class="notes-cell">${esc(t.note || '—')}</td><td class="person-cell">${reviewBadge(t, reviews)}</td><td><div class="row-actions"><button class="icon-btn" data-edit-transaction="${esc(t.id)}" aria-label="Sửa phiếu ${dateText(t.date)} ${esc(byId.get(item.productId).name)}" title="Sửa toàn bộ phiếu">${icon('edit')}</button><button class="icon-btn delete" data-delete-transaction="${esc(t.id)}" aria-label="Xóa phiếu ${dateText(t.date)} ${esc(byId.get(item.productId).name)}" title="Xóa toàn bộ phiếu">${icon('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>` : emptyBlock(state.transactions.length ? 'Không tìm thấy giao dịch' : 'Sổ kho chưa có giao dịch', state.transactions.length ? 'Thử thay đổi bộ lọc hoặc mở rộng khoảng ngày.' : 'Tạo phiếu nhập hoặc xuất từ màn hình Tổng quan.');
+    $('history-list').innerHTML = shown.length ? `<div class="table-wrap"><table class="history-table"><thead><tr><th scope="col">Ngày giao dịch</th><th scope="col">Loại bia</th><th scope="col">Hình thức</th><th scope="col" class="align-right">Nhập</th><th scope="col" class="align-right">Xuất</th><th scope="col">Người thực hiện</th><th scope="col">Ghi chú</th><th scope="col">Xác nhận</th><th scope="col" class="align-right">Thao tác</th></tr></thead><tbody>${shown.map(({t, item}) => `<tr><td class="nowrap">${dateText(t.date)}${createdAtMarkup(t)}${t.date > I.today() ? '<div class="beer-sub">Phiếu tương lai</div>' : ''}${t.items.length > 1 ? `<div class="beer-sub">Phiếu ${t.items.length} loại bia</div>` : ''}</td><td>${beerName(byId.get(item.productId))}</td><td><span class="tag ${t.type === 'out' ? 'out' : ''}">${t.type === 'in' ? 'Nhập kho' : 'Xuất kho'}</span></td><td class="align-right num qty-in">${t.type === 'in' ? '+' + esc(itemText(item)) : '—'}</td><td class="align-right num qty-out">${t.type === 'out' ? '−' + esc(itemText(item)) : '—'}</td><td class="person-cell">${esc(t.operator || 'Chưa ghi tên')}</td><td class="notes-cell">${esc(t.note || '—')}</td><td class="person-cell">${reviewBadge(t, reviews)}</td><td><div class="row-actions"><button class="icon-btn" data-edit-transaction="${esc(t.id)}" aria-label="Sửa phiếu ${dateText(t.date)} ${esc(byId.get(item.productId).name)}" title="Sửa toàn bộ phiếu">${icon('edit')}</button><button class="icon-btn delete" data-delete-transaction="${esc(t.id)}" aria-label="Xóa phiếu ${dateText(t.date)} ${esc(byId.get(item.productId).name)}" title="Xóa toàn bộ phiếu">${icon('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>` : emptyBlock(state.transactions.length ? 'Không tìm thấy giao dịch' : 'Sổ kho chưa có giao dịch', state.transactions.length ? 'Thử thay đổi bộ lọc hoặc mở rộng khoảng ngày.' : 'Tạo phiếu nhập hoặc xuất từ màn hình Tổng quan.');
     $('history-pagination').hidden = totalPages <= 1;
     $('history-pagination').innerHTML = `<span>Trang ${historyPage} / ${totalPages} · ${PAGE_SIZE} dòng mỗi trang</span><div class="pagination-controls"><button class="btn compact" data-history-prev ${historyPage === 1 ? 'disabled' : ''}>Trang trước</button><button class="btn compact" data-history-next ${historyPage === totalPages ? 'disabled' : ''}>Trang sau</button></div>`;
   }
   function renderCatalog() {
-    const products = I.snapshot(state, I.today()).products;
+    const products = I.sortedProducts(I.snapshot(state, I.today()).products);
     $('catalog-count').textContent = `${products.length} loại`;
     $('catalog-list').innerHTML = products.length ? `<div class="table-wrap"><table class="catalog-table"><thead><tr><th scope="col">Loại bia</th><th scope="col" class="align-right">Tồn đầu kỳ</th><th scope="col">Ngày bắt đầu</th><th scope="col" class="align-right">Tồn hôm nay</th><th scope="col">Trạng thái</th><th scope="col" class="align-right">Thao tác</th></tr></thead><tbody>${products.map(p => `<tr><td>${beerName(p)}</td><td class="align-right num">${format(p.initialStock)}</td><td class="nowrap">${dateText(p.initialDate)}</td><td class="align-right num"><strong>${esc(I.quantityText(p.stockCans))}</strong></td><td><span class="tag ${p.active ? '' : 'inactive'}">${p.active ? 'Đang sử dụng' : 'Ngừng dùng'}</span></td><td><div class="row-actions"><button class="icon-btn" data-edit-product="${esc(p.id)}" aria-label="Sửa ${esc(p.name)}" title="Sửa tên và tồn đầu kỳ">${icon('edit')}</button><button class="btn compact ghost" data-toggle-product="${esc(p.id)}">${p.active ? 'Ngừng dùng' : 'Dùng lại'}</button></div></td></tr>`).join('')}</tbody></table></div>` : emptyBlock('Thêm loại bia đầu tiên', 'Khai báo tên bia, tồn đầu kỳ và ngày bạn bắt đầu theo dõi.', '<button class="btn primary" data-add-product>Thêm loại bia</button>');
   }
@@ -455,7 +478,7 @@ globalThis.Inventory = (() => {
   }
   function renderFilterOptions() {
     const selected = $('filter-product').value;
-    $('filter-product').innerHTML = '<option value="">Tất cả loại bia</option>' + state.products.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.active ? '' : ' (ngừng dùng)'}</option>`).join('');
+    $('filter-product').innerHTML = '<option value="">Tất cả loại bia</option>' + I.sortedProducts(state.products).map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.active ? '' : ' (ngừng dùng)'}</option>`).join('');
     if (state.products.some(p => p.id === selected)) $('filter-product').value = selected;
   }
   function renderAll() {
@@ -470,7 +493,7 @@ globalThis.Inventory = (() => {
     const allowed = allowedProducts();
     const selectedProduct = state.products.find(p => p.id === selected);
     if (selectedProduct && !allowed.some(p => p.id === selected)) allowed.push(selectedProduct);
-    return '<option value="">Chọn loại bia</option>' + allowed.map(p => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}${p.active ? '' : ' (ngừng dùng)'}</option>`).join('');
+    return '<option value="">Chọn loại bia</option>' + I.sortedProducts(allowed).map(p => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}${p.active ? '' : ' (ngừng dùng)'}</option>`).join('');
   }
   function addItem(item = { productId: '', quantity: '' }) {
     if ($('transaction-items').children.length >= 500) { notify('Mỗi phiếu tối đa 500 loại bia.', true); return; }
@@ -517,6 +540,7 @@ globalThis.Inventory = (() => {
     $('transaction-items').innerHTML = ''; addItem();
     $('editor-title').textContent = 'Tạo phiếu nhanh';
     $('editor-subtitle').textContent = 'Nhập nhiều loại bia trong một lần';
+    $('transaction-created-at').textContent = 'Giờ nhập phiếu được tự động ghi khi lưu.';
     $('cancel-edit').hidden = true; showError('transaction-error', '');
     setType(type); refreshEditorProducts();
   }
@@ -546,6 +570,7 @@ globalThis.Inventory = (() => {
       $('transaction-items').innerHTML = ''; t.items.forEach(addItem);
       $('editor-title').textContent = 'Chỉnh sửa phiếu';
       $('editor-subtitle').textContent = `Ngày ${dateText(t.date)} · ${t.items.length} loại bia`;
+      $('transaction-created-at').textContent = `Giờ nhập phiếu: ${dateTimeText(t.createdAt)}`;
       $('cancel-edit').hidden = false; showError('transaction-error', '');
       setType(t.type); refreshEditorProducts(); focusEditor();
     };
@@ -569,6 +594,25 @@ globalThis.Inventory = (() => {
     anchor.href = url; anchor.download = filename; document.body.append(anchor); anchor.click(); anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  function openStockReport() {
+    if (storageProblem) { notify('Dữ liệu đang lưu cần được kiểm tra trước khi xuất.', true); return; }
+    const date = $('snapshot-date').value;
+    if (!I.dateValid(date)) { notify('Vui lòng chọn ngày xem tồn hợp lệ trước khi xuất.', true); return; }
+    const view = I.snapshot(state, date);
+    const products = I.sortedProducts(view.products);
+    $('stock-report').innerHTML = `<h2>BÁO CÁO TỒN KHO BIA</h2><p>Tồn cuối ngày: <strong>${dateText(date)}</strong></p><p class="report-note">Lập báo cáo lúc: ${esc(dateTimeText(new Date().toISOString()))}</p><table><thead><tr><th scope="col">Loại bia</th><th scope="col" class="align-right">Thùng nguyên</th><th scope="col" class="align-right">Lon lẻ</th></tr></thead><tbody>${products.length ? products.map(p => `<tr><td>${esc(p.name)}</td><td class="align-right num">${format(Math.floor(p.stockCans / I.CANS_PER_CASE))}</td><td class="align-right num">${format(p.stockCans % I.CANS_PER_CASE)}</td></tr>`).join('') : '<tr><td colspan="3">Chưa có loại bia trong kho.</td></tr>'}</tbody></table><p class="report-total">Tổng tồn kho: ${esc(I.quantityText(view.totalCans))}</p><p class="report-note">24 lon = 1 thùng. Bao gồm cả loại bia đã ngừng dùng và loại có tồn bằng 0.</p>`;
+    // In ngoài dialog để bảng dài phân trang đúng, không bị lặp do lớp modal.
+    $('stock-report-print').innerHTML = $('stock-report').innerHTML;
+    document.body.classList.add('printing-stock');
+    $('stock-report-dialog').showModal();
+  }
+  $('stock-pdf').addEventListener('click', openStockReport);
+  $('stock-report-dialog').addEventListener('close', () => document.body.classList.remove('printing-stock'));
+  $('print-stock').addEventListener('click', () => {
+    const title = document.title;
+    document.title = `kho-bia-ton-kho-${$('snapshot-date').value}`;
+    try { window.print(); } finally { document.title = title; }
+  });
   function exportJSON() {
     if (storageProblem) { notify('Dữ liệu hiện có chưa đọc được. Hãy tải dữ liệu gốc trong thông báo phía trên.', true); return; }
     download(JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2), `kho-bia-sao-luu-${I.today()}-${Date.now()}.json`, 'application/json;charset=utf-8');
@@ -592,6 +636,9 @@ globalThis.Inventory = (() => {
       const t = { id: editingId || id(), date: $('transaction-date').value, type: transactionType, items, note: $('transaction-note').value, operator: $('transaction-operator').value.trim() };
       if (!t.operator) throw new Error('Vui lòng nhập tên người thực hiện nhập hoặc xuất kho.');
       const edited = !!editingId;
+      // Giữ thời điểm tạo khi sửa; phiếu cũ thiếu giờ vẫn giữ nguyên.
+      if (!edited) t.createdAt = new Date().toISOString();
+      else if (existingEditedTransaction().createdAt) t.createdAt = existingEditedTransaction().createdAt;
       const next = { ...state, transactions: edited ? state.transactions.map(old => old.id === editingId ? t : old) : [...state.transactions, t] };
       persist(next);
       resetEditor();

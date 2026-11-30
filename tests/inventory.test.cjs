@@ -190,3 +190,41 @@ test('Từ chối đơn vị lạ, tên quá dài và mốc xác nhận sai', ()
   const review = reviewedFixture(); review.reviews[0].from = '2026-11-14';
   assert.throws(() => I.validate(review), /Mốc xác nhận/);
 });
+
+test('Danh mục ABC dùng thứ tự tiếng Việt, số tự nhiên và giữ nguyên dữ liệu gốc', () => {
+  const products = ['Tiger', 'Đại Việt', 'bia 10', 'Bia 2', '333', 'Heineken'].map(name => ({ name }));
+  assert.equal(I.sortedProducts(products).map(p => p.name).join('|'), '333|Bia 2|bia 10|Đại Việt|Heineken|Tiger');
+  assert.equal(products[0].name, 'Tiger');
+});
+
+test('Giờ nhập phiếu giữ qua JSON và CSV; phiếu cũ không tự gán giờ', () => {
+  const data = I.validate(cansFixture());
+  data.transactions[0].createdAt = '2026-11-30T03:04:05.000Z';
+  const restored = I.validate(JSON.parse(JSON.stringify(data)));
+  assert.equal(restored.transactions[0].createdAt, data.transactions[0].createdAt);
+  assert.ok(I.csv(restored).includes('"Giờ nhập phiếu (UTC)"'));
+  assert.ok(I.csv(restored).includes('"2026-11-30T03:04:05.000Z"'));
+  assert.equal(Object.hasOwn(I.validate(fixture()).transactions[0], 'createdAt'), false);
+  for (const value of [null, 123, '', '10:30', '2026-02-30T00:00:00.000Z', '<script>']) {
+    data.transactions[0].createdAt = value;
+    assert.throws(() => I.validate(data), /Giờ nhập phiếu/);
+  }
+});
+
+test('Phiếu cùng ngày xếp giờ nhập mới nhất trước, không làm thay đổi tồn theo ngày', () => {
+  const data = I.validate(fixture());
+  data.transactions[2].date = data.transactions[0].date;
+  data.transactions[0].createdAt = '2026-11-30T03:00:00.000Z';
+  data.transactions[2].createdAt = '2026-11-30T04:00:00.000Z';
+  assert.equal(I.filterTransactions(data, { to: '2026-11-12' }).map(t => t.id).join(','), 'c,a');
+  assert.equal(I.snapshot(I.validate(data), '2026-11-12').total, 27);
+});
+
+test('Mốc xác nhận cũ giữ hiệu lực; thay giờ của phiếu đã có giờ cần xem lại', () => {
+  const old = reviewedFixture();
+  assert.equal(I.reviewStatuses(I.validate(JSON.parse(JSON.stringify(old))))[0].valid, true);
+  old.transactions[0].createdAt = '2026-11-30T03:00:00.000Z';
+  old.reviews[0].snapshot = I.reviewSnapshot(old, old.reviews[0].from, old.reviews[0].to);
+  old.transactions[0].createdAt = '2026-11-30T04:00:00.000Z';
+  assert.equal(I.reviewStatuses(I.validate(old))[0].valid, false);
+});

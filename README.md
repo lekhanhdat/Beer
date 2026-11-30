@@ -14,12 +14,13 @@ Thiết lập GitHub Pages dùng **Settings → Pages → Build and deployment �
 
 ## Sử dụng nhanh
 
-1. Vào **Danh mục bia → Thêm loại bia**. Nhập tên, số thùng có sẵn và ngày bắt đầu theo dõi. Nếu muốn bổ sung phiếu cũ, chọn ngày bắt đầu không muộn hơn phiếu cũ nhất.
+1. Vào **Danh mục bia → Thêm loại bia**. Nhập tên, số thùng có sẵn và ngày bắt đầu theo dõi. Danh mục, bảng tồn và danh sách chọn bia tự sắp xếp theo ABC (tiếng Việt). Nếu muốn bổ sung phiếu cũ, chọn ngày bắt đầu không muộn hơn phiếu cũ nhất.
 2. Ở **Tổng quan**, chọn **Nhập kho** hoặc **Xuất kho**, nhập ngày, **tên người thực hiện**, loại bia, số lượng và đơn vị **Thùng/Lon**. Ví dụ khách uống 10 lon: chọn Xuất kho, số lượng 10, đơn vị Lon. Dùng **Thêm loại bia** để nhập nhiều dòng, rồi bấm **Lưu phiếu**.
 3. Chọn **Xem tồn ngày** để xem tồn cuối một ngày cụ thể. Hai ô **Nhập/Xuất trong tháng** tính lũy kế từ ngày 1 của tháng đến hết ngày đã chọn, không tính tồn đầu kỳ. Bấm **Hôm nay** để quay lại ngày hiện tại.
 4. Vào **Lịch sử nhập xuất** để lọc theo khoảng ngày, loại bia hoặc hình thức. Muốn lọc một ngày, đặt Từ ngày và Đến ngày giống nhau. Sửa hoặc xóa một dòng sẽ tác động đến **toàn bộ phiếu** có dòng đó.
 5. Quản lý bấm **Xem & xác nhận**, chọn Từ ngày/Đến hết ngày, xem các phiếu và nhập tên người chịu trách nhiệm. Có thể chọn một ngày hoặc gộp hai, nhiều ngày còn thiếu. Bấm **Xác nhận đã xem** để lưu mốc.
 6. Cuối ngày vào **Sao lưu dữ liệu → Tải bản sao JSON**. Bản sao gồm cả tên nhân viên, đơn vị lon/thùng và lịch sử xác nhận. Để chuyển máy hoặc khôi phục, chọn file JSON và kiểm tra tóm tắt trước khi xác nhận thay thế dữ liệu.
+7. Xuất báo cáo: tại **Tổng quan**, chọn **Xem tồn ngày → Xuất tồn kho PDF → In / Lưu PDF**, rồi chọn **Lưu dưới dạng PDF** trong cửa sổ in. Bảng A4 gồm tên bia, thùng nguyên, lon lẻ và tổng tồn cuối ngày đang chọn; có cả bia ngừng dùng và bia hết hàng. Báo cáo nhiều trang lặp lại tiêu đề bảng.
 
 ## Quy tắc tính tồn
 
@@ -27,7 +28,8 @@ Thiết lập GitHub Pages dùng **Settings → Pages → Build and deployment �
 - Tính toán nội bộ bằng số lon nguyên để không bị sai số. Số tồn và thống kê hiển thị số thùng nguyên kèm lon dư; ví dụ 1 thùng xuất 10 lon còn **14 lon**, 2 thùng xuất 10 lon còn **1 thùng 14 lon**. Lịch sử giữ đơn vị đã nhập trên từng dòng.
 - Tồn cuối ngày = tồn đầu kỳ có hiệu lực + tổng nhập − tổng xuất đến hết ngày đó.
 - Tồn đầu kỳ được tính từ **Ngày bắt đầu**, trước mọi phiếu cùng ngày, và không được tính vào số thùng nhập trong ngày.
-- Phiếu không có giờ: cùng ngày, tất cả nhập được tính trước tất cả xuất. Đây là sổ theo ngày, không phải sổ theo giờ.
+- Phiếu mới tự lưu **giờ nhập phiếu** khi bấm lưu, độc lập với ngày giao dịch. Giờ hiển thị theo múi giờ thiết bị trong giao dịch gần đây, lịch sử, màn hình sửa và xác nhận; giữ nguyên khi sửa và sao lưu/khôi phục JSON. CSV thêm cột giờ nhập dạng ISO theo UTC. Phiếu cũ chưa có giờ hiển thị **Chưa ghi nhận giờ**, kể cả sau khi sửa.
+- Tồn vẫn tính theo ngày: cùng ngày, tất cả nhập được tính trước tất cả xuất. Giờ nhập phiếu dùng để tra cứu, không đổi quy tắc tính tồn. Phiếu cùng ngày hiển thị giờ nhập mới nhất trước.
 - Phiếu tương lai chỉ ảnh hưởng số tồn từ ngày đó. Ngày mặc định lấy theo ngày trên thiết bị.
 - Khi thêm/sửa/xóa phiếu hoặc sửa tồn đầu kỳ, ứng dụng kiểm tra **toàn bộ lịch sử, kể cả phiếu tương lai**. Nếu có ngày bị tồn âm, thao tác bị từ chối và dữ liệu cũ giữ nguyên.
 - Loại bia ngừng sử dụng không xuất hiện khi tạo phiếu mới, nhưng vẫn giữ số tồn và lịch sử. Có thể sửa phiếu cũ hoặc bật **Dùng lại**.
@@ -80,5 +82,7 @@ npx --yes --package @playwright/cli playwright-cli -s=beer close
 **Các bài kiểm thử trình duyệt xóa dữ liệu tại `http://127.0.0.1:8765`. Chỉ chạy ở địa chỉ kiểm thử riêng, không dùng địa chỉ đang quản lý kho thật.** Ảnh màn hình và file kiểm thử được bỏ qua trong Git. Không cần chạy các lệnh trên để sử dụng ứng dụng.
 
 Các mốc triển khai được commit và push lên nhánh `main` của [lekhanhdat/Beer](https://github.com/lekhanhdat/Beer).
+
+Kiểm tra bổ sung cho ABC, giờ phiếu và PDF: chạy server kiểm thử riêng bằng `python -m http.server 18765 --bind 127.0.0.1`, mở origin đó trong Playwright CLI, rồi chạy `run-code --filename tests/browser-report-qa.js`. Kịch bản giữ và khôi phục khóa dữ liệu ban đầu; tạo PDF mẫu một trang, nhiều trang và ảnh kiểm tra tại `output/playwright/`. Bản cập nhật này đã đạt **27 kiểm thử logic và 22 kiểm tra Chromium**; PDF 85 loại bia có đủ mỗi dòng một lần, tiêu đề bảng lặp đúng qua 6 trang và tổng tồn chính xác.
 
 Kết quả kiểm tra bản cập nhật: **23 kiểm thử logic và 84 kiểm tra trên Chromium đều đạt**. Đã kiểm tra bố cục 1440px, 390px, 320px; lưu sau tải lại; phiếu nhiều loại; tồn quá khứ/tương lai; sửa/xóa; CSV/JSON; lỗi bộ nhớ; dữ liệu hỏng; cập nhật giữa các tab; chuyển dữ liệu cũ; xuất lon; lũy kế tháng và xác nhận nhiều ngày. Giao diện tiếng Việt đã được kiểm tra bằng ảnh màn hình. Chưa kiểm thử trên thiết bị iOS/Android thật hoặc các trình duyệt khác.
