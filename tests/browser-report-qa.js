@@ -58,7 +58,7 @@ async (page) => {
     await page.locator('#stock-pdf').click();
     check(await page.locator('#stock-report-dialog').isVisible(), 'Mở xem trước báo cáo');
     const rows = await page.locator('#stock-report tbody tr').allTextContents();
-    check(rows.join('|') === '33300|Đại Việt50|Heineken10|Tiger114', 'Báo cáo ABC, đúng thùng/lon, có tồn 0 và bia ngừng dùng');
+    check(rows.join('|') === '33324 lon/thùng0 thùng|Đại Việt24 lon/thùng5 thùng|Heineken24 lon/thùng1 thùng|Tiger24 lon/thùng1 thùng 14 lon', 'Báo cáo ABC, đúng quy cách và tồn, có tồn 0 và bia ngừng dùng');
     check((await page.locator('#stock-report').textContent()).includes('12/11/2026'), 'Báo cáo dùng ngày đang chọn');
     check((await page.locator('#stock-report .report-total').textContent()).includes('7 thùng 14 lon'), 'Tổng đúng và loại trừ phiếu tương lai');
     await page.emulateMedia({ media: 'print' });

@@ -107,9 +107,11 @@ test('Tồn gần giới hạn an toàn không phụ thuộc thứ tự lưu phi
   const data = { version: 1, products: [product('Tiger', max)], transactions: [tx('in', '2026-11-03', 'in', 'Tiger', max), tx('out', '2026-11-02', 'out', 'Tiger', max)] };
   assert.equal(I.snapshot(I.validate(data), '2026-11-03').total, max);
 });
-test('Chuyển dữ liệu v1 sang v2 một lần, giữ nguyên tồn và phiếu cũ', () => {
+test('Chuyển dữ liệu v1 sang v3 một lần, giữ nguyên tồn và phiếu cũ', () => {
   const migrated = I.validate(fixture());
-  assert.equal(migrated.version, 2);
+  assert.equal(migrated.version, 3);
+  assert.equal(migrated.products[0].baseUnit, 'can');
+  assert.equal(migrated.products[0].packSize, 24);
   assert.equal(migrated.transactions[0].items[0].unit, 'case');
   assert.equal(migrated.transactions[0].operator, '');
   assert.equal(migrated.reviews.length, 0);
@@ -227,4 +229,100 @@ test('Mốc xác nhận cũ giữ hiệu lực; thay giờ của phiếu đã c�
   old.reviews[0].snapshot = I.reviewSnapshot(old, old.reviews[0].from, old.reviews[0].to);
   old.transactions[0].createdAt = '2026-11-30T04:00:00.000Z';
   assert.equal(I.reviewStatuses(I.validate(old))[0].valid, false);
+});
+
+function packingFixture(baseUnit = 'bottle', packSize = 28) {
+  return { version: 3, reviews: [], products: [{ ...product('Bia', 1), baseUnit, packSize }], transactions: [{ ...tx('out', '2026-11-12', 'out', 'Bia', 2), operator: 'Minh', items: [{ productId: 'Bia', quantity: 2, unit: baseUnit }] }] };
+}
+
+test('24/28 lon/chai: xuất lẻ tính theo quy cách từng loại, 28 trừ 2 còn 26', () => {
+  for (const baseUnit of ['can', 'bottle']) for (const packSize of [24, 28]) {
+    const data = I.validate(packingFixture(baseUnit, packSize));
+    const p = I.snapshot(data, '2026-11-12').products[0];
+    assert.equal(p.stockUnits, packSize - 2);
+    assert.equal(I.quantityText(p.stockUnits, p), `${packSize - 2} ${baseUnit === 'can' ? 'lon' : 'chai'}`);
+    assert.equal(I.snapshot(data, '2026-11-12').totalText, I.quantityText(packSize - 2, p));
+    assert.equal(I.toUnits({ quantity: 2, unit: 'case' }, p), packSize * 2);
+  }
+});
+
+test('Xuất lẻ 28 lần hết két; chai thứ 29 bị chặn, tính đúng khi nhập thêm', () => {
+  const data = packingFixture();
+  data.transactions = Array.from({ length: 28 }, (_, n) => ({ ...data.transactions[0], id: `out-${n}`, items: [{ productId: 'Bia', quantity: 1, unit: 'bottle' }] }));
+  assert.equal(I.snapshot(I.validate(data), '2026-11-12').totalText, '0 két');
+  data.transactions.push({ ...data.transactions[0], id: 'excess' });
+  assert.throws(() => I.validate(data), /thiếu 1 chai/);
+  data.transactions.push({ ...data.transactions[0], id: 'in', type: 'in', items: [{ productId: 'Bia', quantity: 1, unit: 'case' }] });
+  assert.equal(I.snapshot(I.validate(data), '2026-11-12').totalText, '27 chai');
+});
+
+test('Nhập thùng/két và xuất lẻ, sửa/xóa phiếu vẫn kiểm tra lịch sử tồn', () => {
+  const data = packingFixture();
+  data.products[0].initialStock = 0;
+  data.transactions.unshift({ ...data.transactions[0], id: 'in', date: '2026-11-11', type: 'in', items: [{ productId: 'Bia', quantity: 2, unit: 'case' }] });
+  const clean = I.validate(data);
+  assert.equal(I.snapshot(clean, '2026-11-12').totalText, '1 két 26 chai');
+  assert.equal(I.snapshot(clean, '2026-11-11').incoming, 2);
+  assert.equal(I.periodTotals(clean, '2026-11-01', '2026-11-12').incomingText, '2 két');
+  assert.equal(I.periodTotals(clean, '2026-11-01', '2026-11-12').outgoingText, '2 chai');
+  assert.equal(I.snapshot(I.validate(data), '2026-11-10').totalText, '0 két');
+  data.transactions[1].items[0].quantity = 30;
+  data.transactions[0].items[0].quantity = 1;
+  assert.throws(() => I.validate(data), /thiếu 2 chai/);
+  data.transactions.shift();
+  assert.throws(() => I.validate(data), /thiếu 1 két 2 chai/);
+});
+
+test('Kho hỗn hợp tách lon/chai, không quy đổi về thùng 24; lũy kế tháng đúng', () => {
+  const data = packingFixture();
+  data.products.push({ ...product('Lon28', 1), baseUnit: 'can', packSize: 28 }, { ...product('Lon24', 1), baseUnit: 'can', packSize: 24 });
+  const clean = I.validate(data);
+  assert.equal(I.snapshot(clean, '2026-11-12').totalText, '26 chai · 52 lon');
+  const totals = I.periodTotals(clean, '2026-11-01', '2026-11-12');
+  assert.equal(totals.outgoingText, '2 chai · 0 lon');
+  assert.equal(I.itemSummary(clean, clean.transactions[0].items), '2 chai');
+  assert.equal(I.quantitySummary([{ product: clean.products[1], quantity: 26 }, { product: clean.products[2], quantity: 22 }]), '48 lon');
+});
+
+test('Quy cách tùy chỉnh và đơn vị chai giữ chính xác qua JSON/CSV v3', () => {
+  const data = I.validate(JSON.parse(JSON.stringify(I.validate(packingFixture()))));
+  assert.equal(data.version, 3);
+  assert.equal(data.products[0].packSize, 28);
+  assert.equal(data.products[0].baseUnit, 'bottle');
+  assert.equal(data.transactions[0].items[0].unit, 'bottle');
+  const csv = I.csv(data);
+  assert.ok(csv.includes('"chai","Minh","2"'));
+  assert.ok(csv.includes('"chai","28"'));
+  data.transactions[0].items[0] = { productId: 'Bia', quantity: 1, unit: 'case' };
+  assert.ok(I.csv(data).includes('"két","Minh","28"'));
+});
+
+test('Từ chối quy cách sai, lon/chai không khớp và quy đổi tràn số', () => {
+  for (const size of [0, -1, 1.5, null, '28', Number.MAX_SAFE_INTEGER + 1]) {
+    const data = packingFixture(); data.products[0].packSize = size;
+    assert.throws(() => I.validate(data), /Quy cách/);
+  }
+  for (const baseUnit of ['cup', '', null]) {
+    const data = packingFixture(); data.products[0].baseUnit = baseUnit;
+    assert.throws(() => I.validate(data), /Quy cách/);
+  }
+  const mismatch = packingFixture(); mismatch.transactions[0].items[0].unit = 'can';
+  assert.throws(() => I.validate(mismatch), /Đơn vị/);
+  const overflow = packingFixture(); overflow.products[0].initialStock = Number.MAX_SAFE_INTEGER;
+  assert.throws(() => I.validate(overflow), /giới hạn/);
+});
+
+test('Khôi phục v2 giữ 24 lon, không đổi mốc xác nhận; quy cách mới được ghi vào mốc', () => {
+  const old = reviewedFixture();
+  const snapshot = old.reviews[0].snapshot;
+  const migrated = I.validate({ ...old, version: 2 });
+  assert.equal(migrated.products[0].packSize, 24);
+  assert.equal(migrated.products[0].baseUnit, 'can');
+  assert.equal(I.reviewSnapshot(migrated, '2026-11-11', '2026-11-12'), snapshot);
+  assert.equal(I.reviewStatuses(migrated)[0].valid, true);
+  const custom = I.validate(packingFixture());
+  const reviewed = I.reviewSnapshot(custom, '2026-11-11', '2026-11-12');
+  assert.ok(reviewed.includes('"baseUnit":"bottle","packSize":28'));
+  custom.products[0].packSize = 24;
+  assert.notEqual(I.reviewSnapshot(custom, '2026-11-11', '2026-11-12'), reviewed);
 });
