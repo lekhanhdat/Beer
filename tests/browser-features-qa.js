@@ -22,7 +22,7 @@ async (page) => {
   await page.locator('#transaction-operator').fill('Nhân viên Minh');
   await page.locator('#save-transaction').click();
   const saved = await read();
-  check(saved.version === 2 && saved.transactions[0].items[0].unit === 'case', 'Lần lưu đầu nâng v1 sang v2 mà giữ phiếu cũ theo thùng');
+  check(saved.version === 3 && saved.transactions[0].items[0].unit === 'case', 'Lần lưu đầu nâng v1 sang v3 mà giữ phiếu cũ theo thùng');
   const looseId = saved.transactions.find(t => t.type === 'out').id;
   check(saved.transactions.find(t => t.id === looseId).operator === 'Nhân viên Minh', 'Lưu tên người thực hiện nhập xuất');
   check((await page.locator('#total-stock').textContent()).trim() === '3 thùng 14 lon', 'Xuất 10 lon còn 3 thùng 14 lon');
@@ -80,11 +80,11 @@ async (page) => {
   const stream = await download.createReadStream();
   const chunks = []; for await (const chunk of stream) chunks.push(chunk);
   const backup = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  check(backup.version === 2 && backup.reviews.length === 3 && backup.transactions.find(t => t.id === looseId).items[0].unit === 'can', 'File JSON chứa đủ đơn vị lon và các mốc xác nhận');
-  await page.locator('#import-file').setInputFiles({ name: 'v2-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  check(backup.version === 3 && backup.reviews.length === 3 && backup.transactions.find(t => t.id === looseId).items[0].unit === 'can', 'File JSON chứa đủ đơn vị lon và các mốc xác nhận');
+  await page.locator('#import-file').setInputFiles({ name: 'v3-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
   check((await page.locator('#confirm-copy').textContent()).includes('3 mốc xác nhận'), 'Tóm tắt khôi phục hiển thị số mốc xác nhận');
   await page.locator('#confirm-action').click();
-  check((await read()).reviews.length === 3 && (await read()).transactions.find(t => t.id === looseId).operator === 'Nhân viên Minh', 'Khôi phục JSON v2 giữ tên nhân viên và mốc quản lý');
+  check((await read()).reviews.length === 3 && (await read()).transactions.find(t => t.id === looseId).operator === 'Nhân viên Minh', 'Khôi phục JSON v3 giữ tên nhân viên và mốc quản lý');
   await page.locator('[data-page=overview]').click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator('#toast').waitFor({ state: 'hidden' });
