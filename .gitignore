@@ -2,3 +2,9 @@ node_modules/
 output/
 .playwright-cli/
 *.log
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+backups/

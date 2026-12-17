@@ -1,20 +1,17 @@
-// Chạy bằng Playwright CLI: run-code --filename tests/browser-qa.js
-// Chỉ dùng trên origin kiểm thử riêng: bài kiểm thử xóa dữ liệu tại origin đó.
-async (page) => {
+module.exports = async (page, { url, read, load, ready, reload, click }) => {
   const checks = [];
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const check = (condition, name) => { if (!condition) throw new Error(name); checks.push(name); };
-  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('kho-bia.data.v1')));
   const content = id => page.locator('#' + id).textContent();
   const go = name => page.locator('[data-page="' + name + '"]').click();
-  const confirm = () => page.locator('#confirm-action').click();
+  const confirm = () => click(page, '#confirm-action');
   const addProduct = async (name, initial = 0) => {
     await go('catalog'); await page.locator('#add-product').click();
     await page.locator('#product-name').fill(name);
     await page.locator('#product-initial').fill(String(initial));
     await page.locator('#product-date').fill('2026-11-01');
-    await page.locator('#product-form button[type=submit]').click();
+    await click(page, '#product-form button[type=submit]');
     check(!await page.locator('#product-dialog').isVisible(), 'Lưu loại bia: ' + name);
   };
   const start = async (type, date, items, note = '') => {
@@ -30,7 +27,7 @@ async (page) => {
     }
     await page.locator('#transaction-note').fill(note);
   };
-  const save = () => page.locator('#save-transaction').click();
+  const save = () => click(page, '#save-transaction');
   const importedFile = data => ({ name: 'kho-bia-qa.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
   const downloadText = async button => {
     const pending = page.waitForEvent('download');
@@ -40,10 +37,8 @@ async (page) => {
     const chunks = []; for await (const chunk of stream) chunks.push(chunk);
     return Buffer.concat(chunks).toString('utf8');
   };
-  await page.goto('http://127.0.0.1:8765');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await reload(page);
   check((await content('total-stock')).trim() === '0 thùng', 'Kho mới bắt đầu bằng 0');
   await addProduct('Tiger'); await addProduct('Heineken', 3);
   await start('in', '2026-11-12', [['Tiger', 10]], 'Nhập bổ sung'); await save();
@@ -59,8 +54,8 @@ async (page) => {
   await page.locator('#snapshot-date').dispatchEvent('change');
   check((await content('monthly-out')).trim() === '8 thùng', 'Xuất lũy kế tháng đến ngày chọn đúng 8 thùng');
   check((await content('total-stock')).trim() === '5 thùng', 'Tồn ngày 13 đúng 5 thùng');
-  await page.reload();
-  check((await content('total-stock')).trim() === '19 thùng', 'LocalStorage giữ dữ liệu sau tải lại');
+  await reload(page);
+  check((await content('total-stock')).trim() === '19 thùng', 'PostgreSQL giữ dữ liệu sau tải lại');
   await start('out', '2026-11-16', [['Tiger', 20]]); await save();
   check((await content('transaction-error')).includes('thiếu 1'), 'Chặn xuất vượt tồn trên giao diện');
   check((await read()).transactions.length === 3, 'Phiếu lỗi không được ghi một phần');
@@ -97,15 +92,15 @@ async (page) => {
   check((await content('total-stock')).trim() === '27 thùng', 'Xóa xuất trả lại tồn cả hai loại bia');
   await go('catalog');
   const tigerId = (await read()).products.find(p => p.name === 'Tiger').id;
-  await page.locator('[data-toggle-product="' + tigerId + '"]').click();
+  await click(page, '[data-toggle-product="' + tigerId + '"]');
   check((await read()).products.find(p => p.id === tigerId).active === false, 'Ngừng sử dụng loại bia');
   await go('overview');
   check((await content('total-stock')).trim() === '27 thùng', 'Ngừng dùng vẫn giữ tồn và lịch sử');
   check(!await page.locator('.item-product').first().locator('option').allTextContents().then(values => values.includes('Tiger')), 'Loại ngừng dùng không xuất hiện ở phiếu mới');
-  await go('catalog'); await page.locator('[data-toggle-product="' + tigerId + '"]').click();
+  await go('catalog'); await click(page, '[data-toggle-product="' + tigerId + '"]');
   await page.locator('[data-edit-product="' + tigerId + '"]').click();
   await page.locator('#product-name').fill('Tiger Crystal');
-  await page.locator('#product-form button[type=submit]').click();
+  await click(page, '#product-form button[type=submit]');
   check((await read()).products.find(p => p.id === tigerId).name === 'Tiger Crystal', 'Đổi tên vẫn giữ liên kết giao dịch');
   await go('backup');
   const backupText = await downloadText(page.locator('#export-json'));
@@ -133,25 +128,25 @@ async (page) => {
   await go('overview');
   await page.screenshot({ path: 'output/playwright/desktop.png', fullPage: true });
 
-  // Mô phỏng hết bộ nhớ: dữ liệu và nội dung đang nhập phải được giữ lại.
-  await start('in', '2026-11-16', [['Tiger Crystal', 2]], 'Chưa lưu do hết bộ nhớ');
-  await page.evaluate(() => { window.originalSetItem = Storage.prototype.setItem; Storage.prototype.setItem = function() { throw new DOMException('Quota exceeded', 'QuotaExceededError'); }; });
+  // Mô phỏng mất kết nối: dữ liệu và nội dung đang nhập phải được giữ lại.
+  await start('in', '2026-11-16', [['Tiger Crystal', 2]], 'Chưa lưu do mất kết nối');
+  await page.route('**/api/inventory', route => route.request().method() === 'PUT'
+    ? route.fulfill({ status: 503, json: { error: 'Không lưu được' } }) : route.continue());
   await save();
-  check((await content('transaction-error')).includes('Không lưu được'), 'Thông báo chính xác khi LocalStorage ghi thất bại');
-  check((await read()).transactions.length === 2 && await page.locator('#transaction-note').inputValue() === 'Chưa lưu do hết bộ nhớ', 'Không mất phiếu nháp khi ghi thất bại');
-  await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem; });
+  check((await content('transaction-error')).includes('Không lưu được'), 'Thông báo chính xác khi API ghi thất bại');
+  check((await read()).transactions.length === 2 && await page.locator('#transaction-note').inputValue() === 'Chưa lưu do mất kết nối', 'Không mất phiếu nháp khi ghi thất bại');
+  await page.unroute('**/api/inventory');
   await save();
-  check((await read()).transactions.length === 3, 'Có thể lưu lại khi bộ nhớ hoạt động');
+  check((await read()).transactions.length === 3, 'Có thể lưu lại khi kết nối được phục hồi');
   // Dữ liệu lỗi phải khóa ghi và không tự xóa bản gốc.
   const good = await read();
-  await page.evaluate(() => localStorage.setItem('kho-bia.data.v1', '{broken'));
-  await page.reload();
+  const revision = await page.evaluate(async () => (await InventoryAPI.read()).revision);
+  await page.route('**/api/inventory', route => route.fulfill({ json: { revision, data: { broken: true } } }), { times: 1 });
+  await reload(page);
   check(await page.locator('#storage-warning').isVisible() && await page.locator('#save-transaction').isDisabled(), 'Dữ liệu hỏng khóa thao tác ghi');
-  check(await page.evaluate(() => localStorage.getItem('kho-bia.data.v1')) === '{broken', 'Giữ nguyên dữ liệu gốc khi hỏng');
+  check((await read()).transactions.length === 3, 'Giữ nguyên dữ liệu gốc khi hỏng');
   await go('backup'); await page.locator('#import-file').setInputFiles(importedFile(good)); await confirm();
   check((await read()).transactions.length === 3 && !await page.locator('#storage-warning').isVisible(), 'Khôi phục JSON sửa được dữ liệu lưu bị hỏng');
   check(errors.length === 0, 'Không có lỗi JavaScript: ' + errors.join('; '));
-  // Dọn dữ liệu kiểm thử; phiên bàn giao bắt đầu bằng kho trống.
-  await page.evaluate(() => localStorage.clear()); await page.reload();
   return { passed: checks.length, checks };
 }

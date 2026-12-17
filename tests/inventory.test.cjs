@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
-const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+const core = readFileSync(resolve(__dirname, '../static/inventory.js'), 'utf8');
 const sandbox = { Date, Map, Set };
 vm.createContext(sandbox);
-vm.runInContext(html.match(/<script id="inventory-core">([\s\S]*?)<\/script>/)[1], sandbox);
+vm.runInContext(core, sandbox);
 const I = sandbox.Inventory;
 const product = (id, initialStock = 0) => ({ id, name: id, initialStock, initialDate: '2026-11-01', active: true });
 const tx = (id, date, type, productId, quantity) => ({ id, date, type, items: [{ productId, quantity }], note: '' });
@@ -234,6 +234,92 @@ test('Mốc xác nhận cũ giữ hiệu lực; thay giờ của phiếu đã c�
 function packingFixture(baseUnit = 'bottle', packSize = 28) {
   return { version: 3, reviews: [], products: [{ ...product('Bia', 1), baseUnit, packSize }], transactions: [{ ...tx('out', '2026-11-12', 'out', 'Bia', 2), operator: 'Minh', items: [{ productId: 'Bia', quantity: 2, unit: baseUnit }] }] };
 }
+
+test('Đổi lon/chai sau giao dịch giữ nguyên số lượng, quy cách, giờ phiếu và kiểm tra lại mốc xác nhận', () => {
+  for (const unit of ['can', 'bottle']) {
+    const data = I.validate(packingFixture(unit));
+    data.transactions[0].createdAt = '2026-11-12T03:00:00.000Z';
+    data.transactions.unshift({ ...data.transactions[0], id: 'in', type: 'in', items: [{ productId: 'Bia', quantity: 2, unit: 'case' }] });
+    data.reviews.push({ id: 'review', from: '2026-11-12', to: '2026-11-12', reviewer: 'Minh', confirmedAt: '2026-11-13T00:00:00.000Z', snapshot: I.reviewSnapshot(data, '2026-11-12', '2026-11-12') });
+    const original = JSON.stringify(data);
+    const converted = I.updateProduct(data, { ...data.products[0], baseUnit: unit === 'can' ? 'bottle' : 'can' });
+    assert.equal(I.snapshot(converted, '2026-11-12').totalCans, 82);
+    assert.equal(converted.transactions[0].items[0].unit, 'case');
+    assert.equal(converted.transactions[1].items[0].unit, converted.products[0].baseUnit);
+    assert.equal(converted.transactions[1].items[0].quantity, 2);
+    assert.equal(converted.transactions[1].createdAt, data.transactions[1].createdAt);
+    assert.equal(I.reviewStatuses(converted)[0].valid, false);
+    assert.equal(JSON.stringify(data), original);
+    assert.equal(JSON.stringify(I.updateProduct(converted, data.products[0])), original);
+    assert.equal(JSON.stringify(I.validate(JSON.parse(JSON.stringify(converted)))), JSON.stringify(converted));
+  }
+});
+
+test('Chỉ cho đổi số lon/chai mỗi thùng/két trước giao dịch; không đổi đơn vị bia khác', () => {
+  const data = I.validate(packingFixture());
+  data.products.push({ ...product('Other', 1), baseUnit: 'can', packSize: 24 });
+  data.transactions[0].items.push({ productId: 'Other', quantity: 3, unit: 'can' });
+  const converted = I.updateProduct(data, { ...data.products[0], baseUnit: 'can' });
+  assert.equal(converted.transactions[0].items[1].unit, 'can');
+  assert.throws(() => I.updateProduct(data, { ...data.products[0], packSize: 24 }));
+  assert.throws(() => I.updateProduct(data, { ...data.products[0], baseUnit: 'cup' }));
+  assert.equal(I.updateProduct({ ...data, transactions: [] }, { ...data.products[1], packSize: 28 }).products[1].packSize, 28);
+});
+
+test('Undo phiếu mới trong 30 giây chỉ bỏ phiếu đó, giữ các thay đổi khác', () => {
+  const data = I.validate(packingFixture());
+  const entry = { transaction: data.transactions[0], previous: null, expiresAt: 30000 };
+  const original = JSON.stringify(data);
+  data.products[0].name = 'Tên mới';
+  data.transactions.push({ ...data.transactions[0], id: 'other', items: [{ productId: 'Bia', quantity: 1, unit: 'bottle' }] });
+  const undone = I.undoTransaction(data, entry, 29999);
+  assert.equal(undone.transactions.length, 1);
+  assert.equal(undone.transactions[0].id, 'other');
+  assert.equal(undone.products[0].name, 'Tên mới');
+  assert.equal(I.snapshot(undone, '2026-11-12').totalCans, 27);
+  assert.throws(() => I.undoTransaction(data, entry, 30000), /30/);
+  assert.throws(() => I.undoTransaction(data, entry, 30001), /30/);
+  assert.equal(JSON.parse(original).transactions.length, 1);
+});
+
+test('Undo sửa phiếu khôi phục nội dung, đơn vị, ngày và giờ tạo trước đó', () => {
+  const data = I.validate(packingFixture());
+  const previous = data.transactions[0];
+  previous.createdAt = '2026-11-12T03:00:00.000Z';
+  const transaction = { ...previous, date: '2026-11-13', note: 'Sửa', operator: 'Khác', items: [{ productId: 'Bia', quantity: 1, unit: 'case' }] };
+  data.transactions[0] = transaction;
+  const undone = I.undoTransaction(data, { transaction, previous, expiresAt: 30000 }, 1000);
+  assert.equal(JSON.stringify(undone.transactions[0]), JSON.stringify(previous));
+  assert.equal(I.snapshot(undone, '2026-11-12').totalCans, 26);
+});
+
+test('Undo từ chối phiếu đã sửa/xóa và thao tác gây âm tồn ở ngày sau', () => {
+  const data = I.validate(packingFixture());
+  const entry = { transaction: data.transactions[0], expiresAt: 30000 };
+  assert.throws(() => I.undoTransaction({ ...data, transactions: [] }, entry, 1000));
+  assert.throws(() => I.undoTransaction({ ...data, transactions: [{ ...entry.transaction, note: 'Tab khác' }] }, entry, 1000));
+  const incoming = { ...entry.transaction, id: 'in', type: 'in', items: [{ productId: 'Bia', quantity: 1, unit: 'case' }] };
+  data.products[0].initialStock = 0;
+  data.transactions.unshift(incoming);
+  const before = JSON.stringify(data);
+  assert.throws(() => I.undoTransaction(data, { transaction: incoming, expiresAt: 30000 }, 1000), /2026-11-12/);
+  assert.equal(JSON.stringify(data), before);
+});
+
+test('Đã bán lũy kế tách lon/chai, gồm tháng trước và bia ngừng dùng, không tính nhập/tồn đầu/tương lai', () => {
+  const data = I.validate(packingFixture());
+  data.products[0].active = false;
+  data.products.push({ ...product('Lon', 3), baseUnit: 'can', packSize: 24 });
+  data.transactions.push(
+    { ...tx('prior', '2026-11-01', 'out', 'Lon', 1), operator: 'Minh', items: [{ productId: 'Lon', quantity: 1, unit: 'case' }] },
+    { ...tx('future', '2026-12-01', 'out', 'Lon', 2), operator: 'Minh', items: [{ productId: 'Lon', quantity: 2, unit: 'can' }] },
+    { ...tx('in', '2026-11-02', 'in', 'Lon', 1), operator: 'Minh', items: [{ productId: 'Lon', quantity: 1, unit: 'case' }] }
+  );
+  const clean = I.validate(data);
+  assert.equal(I.periodTotals(clean, '1900-01-01', '2026-11-12').outgoingText, '2 chai · 24 lon');
+  assert.equal(I.periodTotals(clean, '1900-01-01', '2026-10-31').outgoingCans, 0);
+  assert.equal(I.periodTotals(clean, '1900-01-01', '2026-12-01').outgoingText, '2 chai · 26 lon');
+});
 
 test('24/28 lon/chai: xuất lẻ tính theo quy cách từng loại, 28 trừ 2 còn 26', () => {
   for (const baseUnit of ['can', 'bottle']) for (const packSize of [24, 28]) {
